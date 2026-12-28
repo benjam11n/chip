@@ -20,7 +20,6 @@ import { recordEvents } from "./event-log.ts";
 const IDLE_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_MESSAGE_LENGTH = 4096;
 
-/** Everything kept on disk for one table. */
 type SavedRoom = {
   table: Table;
   log: LogEntry[];
@@ -105,6 +104,10 @@ export class TableRoom extends DurableObject<Env> {
     this.#broadcast(undefined, ws);
   }
 
+  override webSocketError(ws: WebSocket) {
+    this.#broadcast(undefined, ws);
+  }
+
   override async alarm() {
     if (this.ctx.getWebSockets().length > 0) {
       await this.ctx.storage.setAlarm(Date.now() + IDLE_LIFETIME_MS);
@@ -159,9 +162,10 @@ export class TableRoom extends DurableObject<Env> {
   #run(room: SavedRoom, command: Command | SeatCommand, actor: string) {
     const before = room.table;
     const { table, log } = apply(before, command);
+    const moves = rememberMove(room.moves, { before, after: table, command, by: actor, log });
     room.table = table;
+    room.moves = moves;
     recordEvents(room.log, log, actor);
-    room.moves = rememberMove(room.moves, { before, after: table, command, by: actor, log });
   }
 
   async #save() {

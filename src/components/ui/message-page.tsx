@@ -2,7 +2,6 @@ import { Link } from "@tanstack/react-router";
 
 import { buttonClass } from "./button.tsx";
 
-/** A full page with one thing to say and a way back. */
 export function MessagePage({ title, body }: { title: string; body: string }) {
   return (
     <main className="grid min-h-dvh place-items-center px-6 text-center bg-ground">

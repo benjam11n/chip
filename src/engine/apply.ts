@@ -1,12 +1,13 @@
 import { act, award, deal } from "./hand.ts";
 import { isChips, rule } from "./rules.ts";
 import { buyChips, leave, move, seat } from "./seats.ts";
-import { findPlayer, handInProgress } from "./table.ts";
+import { blindsProblem, findPlayer, handInProgress } from "./table.ts";
 import type { Command, LogEvent, SeatCommand, Table } from "./types.ts";
 
 function setBlinds(table: Table, smallBlind: number, bigBlind: number, log: LogEvent[]) {
   rule(isChips(smallBlind) && isChips(bigBlind), "Blinds must be whole chips.");
-  rule(smallBlind <= bigBlind, "The small blind can’t be bigger than the big blind.");
+  const problem = blindsProblem(smallBlind, bigBlind);
+  rule(!problem, problem ?? "");
   rule(!handInProgress(table), "Change blinds between hands.");
   Object.assign(table.config, { smallBlind, bigBlind });
   log.push({ kind: "blinds", smallBlind, bigBlind });

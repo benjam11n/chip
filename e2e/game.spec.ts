@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { join, openTable, panel, phone, press, shows } from "./support.ts";
+import { join, openTable, panel, phone, potShows, press, shows, takeSeat } from "./support.ts";
 
 test("three phones play a hand in any order, take back a slip and end the game", async ({
   browser,
@@ -181,15 +181,12 @@ test("a move sent down a dead connection is noticed, not shown as done", async (
       if (!dead) socket.send(data);
     });
   });
-  await ben.goto(`/t/${code}`);
-  await ben.getByLabel("Your name").fill("Ben");
-  await ben.getByRole("button", { name: "Take a seat" }).click();
-  await shows(ben, 1000);
+  await takeSeat(ben, code, "Ben");
   await press(ana, "Deal hand 1");
   await press(ana, "Call 5");
 
   // Wi-Fi that drops without telling the browser: the socket still looks open.
-  await expect(ben.getByTestId("pot").locator("[data-value]")).toHaveAttribute("data-value", "20");
+  await potShows(ben, 20);
   dead = true;
   await press(ben, "Check");
   await expect(ben.getByText("Flop", { exact: true })).toBeVisible();
@@ -216,10 +213,18 @@ test("a name that can't be used is explained and stays in the box", async ({ bro
   await expect(name).toHaveValue("Ana");
 });
 
-test("Enter on a focused button presses that button, not the bet", async ({ browser }) => {
+test("bet input reports maximum, Escape cancels from it, and Enter presses focused buttons", async ({
+  browser,
+}) => {
   const { page: ana, code } = await openTable(browser);
   await join(browser, code, "Ben");
   await press(ana, "Deal hand 1");
+  await press(ana, "Raise");
+  const input = ana.getByLabel("Bet amount");
+  await input.fill("5000");
+  await expect(panel(ana).getByRole("button", { name: "Maximum 1,000" })).toBeDisabled();
+  await input.press("Escape");
+  await expect(panel(ana).getByRole("button", { name: "Call 5" })).toBeVisible();
   await press(ana, "Raise");
   await panel(ana).getByRole("button", { name: "Back" }).focus();
   await ana.keyboard.press("Enter");

@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import { TableNotFound } from "~/components/room/table-not-found.tsx";
 import { RoundTable } from "~/components/table/round-table.tsx";
@@ -9,16 +9,23 @@ import { useRoomConnection } from "~/hooks/use-room.ts";
 import { useWakeLock } from "~/hooks/use-wake-lock.ts";
 import { formatBlinds } from "~/lib/format.ts";
 import { getRoom } from "~/server/functions.ts";
+import { normalizeCode } from "~/shared/code.ts";
 import type { Snapshot } from "~/shared/protocol.ts";
 
 export const Route = createFileRoute("/t/$code/display")({
+  beforeLoad: ({ params }) => {
+    const code = normalizeCode(params.code);
+    if (code !== params.code && code) {
+      throw redirect({ to: "/t/$code/display", params: { code } });
+    }
+  },
   loader: ({ params }) => getRoom({ data: params.code }),
   gcTime: 0,
+  head: ({ loaderData }) => ({
+    meta: [{ title: `${loaderData?.table.config.name ?? "Table not found"} | Chip` }],
+  }),
   component: DisplayPage,
 });
-
-/** A display only watches, so there is nothing for it to get wrong. */
-const ignoreErrors = () => {};
 
 function DisplayPage() {
   const initial = Route.useLoaderData();
@@ -27,9 +34,8 @@ function DisplayPage() {
   return <Display code={code} initial={initial} key={code} />;
 }
 
-/** The whole table, big enough to read from across the room. */
 function Display({ code, initial }: { code: string; initial: Snapshot }) {
-  const { table, gone } = useRoomConnection(code, initial, ignoreErrors);
+  const { table, gone } = useRoomConnection(code, initial);
   const url = useTableUrl(code);
   useWakeLock();
 

@@ -1,7 +1,7 @@
 import { Amount } from "~/components/ui/amount.tsx";
 import { roundStatus } from "~/engine/hand.ts";
 import { winnings } from "~/engine/pots.ts";
-import { handInProgress, seated } from "~/engine/table.ts";
+import { handInProgress, isLive, seated } from "~/engine/table.ts";
 import type { Player, Table } from "~/engine/types.ts";
 import { toFewestChips } from "~/lib/chips.ts";
 import { formatChips } from "~/lib/format.ts";
@@ -31,9 +31,7 @@ const PLACED = "absolute -translate-1/2 transition-[left,top,opacity] duration-5
 function Seat({ player, table }: { player: Player; table: Table }) {
   const { hand } = table;
   const playing = handInProgress(table);
-  const out = playing
-    ? !hand?.order.includes(player.id) || hand.folded.includes(player.id)
-    : player.sittingOut || player.stack === 0;
+  const out = playing && hand ? !isLive(hand, player.id) : player.sittingOut || player.stack === 0;
   return (
     <div className={`w-52 text-center transition-opacity duration-300 ${out ? "opacity-35" : ""}`}>
       <p className="flex items-center justify-center gap-2 text-2xl leading-tight">

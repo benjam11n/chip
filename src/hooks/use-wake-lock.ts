@@ -1,13 +1,19 @@
 import { useEffect } from "react";
 
-/** Keeps the phone awake while it is lying on the table. */
 export function useWakeLock() {
   useEffect(() => {
+    let cancelled = false;
     let lock: WakeLockSentinel | undefined;
     const request = async () => {
-      if (document.visibilityState !== "visible") return;
+      if (document.visibilityState !== "visible" || cancelled) return;
       try {
-        lock = await navigator.wakeLock?.request("screen");
+        const next = await navigator.wakeLock?.request("screen");
+        if (cancelled) {
+          void next?.release();
+          return;
+        }
+        if (lock && lock !== next) void lock.release();
+        lock = next;
       } catch {
         // Low battery or unsupported: the phone just sleeps as usual.
       }
@@ -15,6 +21,7 @@ export function useWakeLock() {
     void request();
     document.addEventListener("visibilitychange", request);
     return () => {
+      cancelled = true;
       document.removeEventListener("visibilitychange", request);
       void lock?.release();
     };

@@ -19,10 +19,21 @@ export function createTable(config: TableConfig, hostId: string): Table {
   };
 }
 
+/** What is wrong with these blinds, or null when they are playable. */
+export function blindsProblem(smallBlind: number, bigBlind: number) {
+  if (smallBlind > MAX_STAKE || bigBlind > MAX_STAKE) {
+    return `Stakes can’t be larger than ${MAX_STAKE.toLocaleString("en-US")}.`;
+  }
+  if (smallBlind > bigBlind) return "The small blind can’t be bigger than the big blind.";
+  return null;
+}
+
 /** What is wrong with these stakes, or null when they are playable. */
 export function stakesProblem(stakes: Pick<TableConfig, "smallBlind" | "bigBlind" | "buyIn">) {
-  if (stakes.smallBlind > stakes.bigBlind) {
-    return "The small blind can’t be bigger than the big blind.";
+  const blinds = blindsProblem(stakes.smallBlind, stakes.bigBlind);
+  if (blinds) return blinds;
+  if (stakes.buyIn > MAX_STAKE) {
+    return `Stakes can’t be larger than ${MAX_STAKE.toLocaleString("en-US")}.`;
   }
   if (stakes.buyIn < stakes.bigBlind) return "The buy-in must cover at least one big blind.";
   return null;

@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   MAX_NAME_LENGTH,
   MAX_PLAYERS,
+  MAX_STAKE,
   MAX_TABLE_NAME_LENGTH,
   stakesProblem,
 } from "~/engine/table.ts";
@@ -10,6 +11,7 @@ import type { Command, LogEvent, Table } from "~/engine/types.ts";
 
 const id = z.string().min(1).max(40);
 const chips = z.int().positive().max(1e9);
+const stake = z.int().positive().max(MAX_STAKE);
 const token = z.uuid();
 /** Loose on purpose: the engine checks names and explains what is wrong with them. */
 const name = z.string().max(100);
@@ -40,7 +42,7 @@ const command = z.discriminatedUnion("type", [
     playerId: id,
     by: z.union([z.literal(1), z.literal(-1)]),
   }),
-  z.object({ type: z.literal("blinds"), smallBlind: chips, bigBlind: chips }),
+  z.object({ type: z.literal("blinds"), smallBlind: stake, bigBlind: stake }),
   z.object({ type: z.literal("end"), value: z.boolean() }),
 ]) satisfies z.ZodType<Command>;
 
@@ -58,9 +60,9 @@ export const newTableSchema = z
     token,
     hostName: z.string().trim().min(1).max(MAX_NAME_LENGTH),
     name: z.string().trim().min(1).max(MAX_TABLE_NAME_LENGTH),
-    smallBlind: chips,
-    bigBlind: chips,
-    buyIn: chips,
+    smallBlind: stake,
+    bigBlind: stake,
+    buyIn: stake,
   })
   .superRefine((table, ctx) => {
     const message = stakesProblem(table);
@@ -72,7 +74,6 @@ export type NewTable = z.infer<typeof newTableSchema>;
 
 export type LogEntry = {
   id: number;
-  at: number;
   event: LogEvent;
   by?: string;
 };

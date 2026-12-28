@@ -117,7 +117,6 @@ function Showdown({ hand }: { hand: Hand }) {
   );
 }
 
-/** The one thing to do next, whatever stage the hand is at. */
 export function HandControls() {
   const { table, you } = useRoom();
   const { hand } = table;

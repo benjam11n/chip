@@ -15,16 +15,15 @@ export type Room = RoomState & {
   nameOf: (id: string) => string;
 };
 
-/** Opens the live connection to a table for as long as the page is showing. */
 export function useRoomConnection(
   code: string,
   initial: Snapshot,
-  onError: (message: string) => void,
+  onError?: (message: string) => void,
 ): Room {
   const [client] = useState(() => new RoomClient(code, initial));
   const state = useSyncExternalStore(client.subscribe, client.getState, client.getState);
   useEffect(() => {
-    client.onError(onError);
+    if (onError) client.onError(onError);
   }, [client, onError]);
   useEffect(() => client.start(), [client]);
 
@@ -43,7 +42,6 @@ export function useRoomConnection(
 
 export const RoomContext = createContext<Room | null>(null);
 
-/** The room this component is inside. */
 export function useRoom(): Room {
   const room = use(RoomContext);
   if (!room) throw new Error("useRoom needs a RoomContext");

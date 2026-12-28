@@ -1,24 +1,32 @@
 import { Button } from "~/components/ui/button.tsx";
 import { Field, inputClass } from "~/components/ui/field.tsx";
-import { MAX_NAME_LENGTH, seated } from "~/engine/table.ts";
+import { MAX_NAME_LENGTH, MAX_PLAYERS, seated } from "~/engine/table.ts";
 import { useRoom } from "~/hooks/use-room.ts";
 import { textField } from "~/lib/form.ts";
 
 import { PlayerRow } from "./player-row.tsx";
 
 export function PlayersTab() {
-  const { table, isHost, seatGuest } = useRoom();
+  const { table, isHost, connected, seatGuest } = useRoom();
+  const players = seated(table);
   return (
     <div>
       <ul>
-        {seated(table).map((p) => (
+        {players.map((p) => (
           <PlayerRow key={p.id} player={p} />
         ))}
       </ul>
-      {isHost && !table.ended && (
+      {isHost && (
         <form
-          action={(form) => seatGuest(textField(form, "name"))}
           className="mt-4 flex items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const name = textField(new FormData(form), "name");
+            const taken = players.some((p) => p.name.toLowerCase() === name.toLowerCase());
+            seatGuest(name);
+            if (connected && name && !taken && players.length < MAX_PLAYERS) form.reset();
+          }}
         >
           <div className="min-w-0 flex-1">
             <Field label="Add someone without a phone">

@@ -9,7 +9,6 @@ import { useHotkeys } from "~/hooks/use-hotkeys.ts";
 import { betChips } from "~/lib/chips.ts";
 import { formatChips } from "~/lib/format.ts";
 
-/** Builds a bet from presets, chips or typing. */
 export function BetBuilder({
   table,
   playerId,
@@ -54,7 +53,7 @@ export function BetBuilder({
           aria-label="Bet amount"
           className="w-full min-w-0 bg-transparent text-5xl display focus:outline-none"
           inputMode="numeric"
-          onChange={(e) => setTo(Number(e.target.value.replaceAll(/\D/g, "").slice(0, 9)))}
+          onChange={(e) => setTo(Number(e.target.value.replaceAll(/\D/g, "").slice(0, 10)))}
           onFocus={(e) => e.target.select()}
           value={formatChips(to)}
         />
@@ -99,7 +98,11 @@ export function BetBuilder({
           Back
         </Button>
         <Button disabled={!legal} size="lg" type="submit" variant="primary">
-          {legal ? `${verb} ${formatChips(to)}` : `Minimum ${formatChips(raise.min)}`}
+          {legal
+            ? `${verb} ${formatChips(to)}`
+            : to > raise.max
+              ? `Maximum ${formatChips(raise.max)}`
+              : `Minimum ${formatChips(raise.min)}`}
         </Button>
       </div>
     </form>

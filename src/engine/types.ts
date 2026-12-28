@@ -27,7 +27,6 @@ export type Hand = {
   street: Street;
   /** Everyone dealt in, clockwise from the seat after the button. The button is last. */
   order: string[];
-  button: string;
   /** Chips put in this street and over the whole hand. */
   bets: Record<string, number>;
   committed: Record<string, number>;

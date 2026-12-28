@@ -28,13 +28,15 @@ const chips = (t: Table) => t.players.reduce((sum, p) => sum + p.stack, 0) + pot
 describe("dealing", () => {
   test("posts blinds, then anyone may go", () => {
     const t = run(tableOf({ a: 1000, b: 1000, c: 1000, d: 1000 }), { type: "deal" });
-    expect(t.hand).toMatchObject({ button: "a", bets: { b: 5, c: 10 } });
+    expect(t.button).toBe("a");
+    expect(t.hand).toMatchObject({ bets: { b: 5, c: 10 } });
     expect(waitingOn(t).toSorted()).toEqual(["a", "b", "c", "d"]);
   });
 
   test("heads-up, the button is the small blind", () => {
     let t = run(tableOf({ a: 1000, b: 1000 }), { type: "deal" });
-    expect(t.hand).toMatchObject({ button: "a", bets: { a: 5, b: 10 } });
+    expect(t.button).toBe("a");
+    expect(t.hand).toMatchObject({ bets: { a: 5, b: 10 } });
     t = play(t, ["a", "call"], ["b", "check"]);
     expect(t.hand?.street).toBe("flop");
   });
@@ -43,7 +45,9 @@ describe("dealing", () => {
     let t = tableOf({ a: 1000, b: 0, c: 1000, d: 1000 });
     t = run(t, { type: "sitOut", playerId: "d", value: true }, { type: "deal" });
     t = play(t, ["a", "fold"]);
-    expect(run(t, { type: "deal" }).hand).toMatchObject({ button: "c", order: ["a", "c"] });
+    const next = run(t, { type: "deal" });
+    expect(next.button).toBe("c");
+    expect(next.hand?.order).toEqual(["a", "c"]);
   });
 
   test("needs two players with chips", () => {

@@ -7,7 +7,7 @@ import { groupHistory, readHistory } from "./history.ts";
 
 /** Newest first, the way the server sends it. */
 const logOf = (...events: (LogEvent & { actor?: string })[]): LogEntry[] =>
-  events.map(({ actor, ...event }, i) => ({ id: i + 1, at: 0, event, by: actor })).toReversed();
+  events.map(({ actor, ...event }, i) => ({ id: i + 1, event, by: actor })).toReversed();
 
 const dealt: LogEvent = { kind: "dealt", amount: 1 };
 const called: LogEvent = { kind: "called", playerId: "cat", amount: 60 };

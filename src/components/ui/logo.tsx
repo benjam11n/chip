@@ -1,6 +1,6 @@
-export function Logo({ className = "" }: { className?: string }) {
+export function Logo() {
   return (
-    <span className={`inline-flex items-center gap-2 text-xl display ${className}`}>
+    <span className="inline-flex items-center gap-2 text-xl display">
       <svg aria-hidden className="size-6" viewBox="0 0 64 64">
         <circle cx={32} cy={32} fill="var(--color-heart)" r={31} />
         <circle

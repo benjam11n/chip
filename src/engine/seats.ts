@@ -58,12 +58,14 @@ export function move(table: Table, id: string, by: 1 | -1) {
   rule(!handInProgress(table), "Move seats between hands.");
   // Skip over people who have left, since nobody can see their seats.
   const here = seated(table);
+  rule(here.length >= 2, "You need at least two players to move seats.");
   const from = here.findIndex((p) => p.id === id);
+  const player = here[from];
   const other = here[(from + by + here.length) % here.length];
-  rule(from >= 0 && other, "That player isn’t at this table.");
-  const a = table.players.findIndex((p) => p.id === id);
+  rule(player && other, "That player isn’t at this table.");
+  const a = table.players.indexOf(player);
   const b = table.players.indexOf(other);
-  [table.players[a], table.players[b]] = [other, findPlayer(table, id)];
+  [table.players[a], table.players[b]] = [other, player];
 }
 
 export function buyChips(table: Table, id: string, amount: number, log: LogEvent[]) {

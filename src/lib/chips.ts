@@ -13,7 +13,6 @@ export const CHIP_DENOMINATIONS = [
 export type Chip = (typeof CHIP_DENOMINATIONS)[number];
 export type ChipCount = { chip: Chip; count: number };
 
-/** Fewest chips that make the amount. */
 export function toFewestChips(amount: number): ChipCount[] {
   let rest = amount;
   return CHIP_DENOMINATIONS.flatMap((chip) => {

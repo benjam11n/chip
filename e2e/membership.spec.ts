@@ -66,7 +66,8 @@ test("the TV follows blind changes, a fold and a host undo without taking a seat
   const { page: ana, code } = await openTable(browser);
   const tv = await phone(browser);
   await tv.setViewportSize({ width: 1440, height: 900 });
-  await tv.goto(`/t/${code}/display`);
+  await tv.goto(`/t/${code.toLowerCase()}/display`);
+  await expect(tv).toHaveURL(new RegExp(`/t/${code}/display$`));
   const ben = await join(browser, code, "Ben");
   await expect(tv.getByText("Ben", { exact: true })).toBeVisible();
 

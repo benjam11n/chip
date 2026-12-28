@@ -26,7 +26,6 @@ export function deviceToken(): string {
   return cachedToken;
 }
 
-/** The name last used on this phone, or an empty string. */
 export function savedName(): string {
   try {
     return localStorage.getItem(NAME_KEY) ?? "";

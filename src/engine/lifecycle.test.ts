@@ -2,7 +2,7 @@ import { expect, test } from "vite-plus/test";
 
 import { waitingOn } from "./hand.ts";
 import { RuleError } from "./rules.ts";
-import { seated } from "./table.ts";
+import { MAX_STAKE, seated, stakesProblem } from "./table.ts";
 import { act, run, tableOf } from "./test-support.ts";
 import type { Command, SeatCommand } from "./types.ts";
 
@@ -26,7 +26,8 @@ test("seat moves wrap past departed players and change who posts the blinds", ()
     { type: "move", playerId: "d", by: 1 },
     deal,
   );
-  expect(table.hand).toMatchObject({ button: "d", order: ["a", "c", "d"], bets: { a: 5, c: 10 } });
+  expect(table.button).toBe("d");
+  expect(table.hand).toMatchObject({ order: ["a", "c", "d"], bets: { a: 5, c: 10 } });
 });
 
 test("a mid-hand return keeps the fold and the original buy-in until the next deal", () => {
@@ -39,7 +40,7 @@ test("a mid-hand return keeps the fold and the original buy-in until the next de
   expect(table.players[1]).toMatchObject({ name: "Bee", stack: 95, boughtIn: 100 });
   expect(waitingOn(table)).toEqual(["c", "a"]);
   const next = run(table, act(table, "a", { type: "fold" }), deal);
-  expect(next.hand?.button).toBe("b");
+  expect(next.button).toBe("b");
   expect(waitingOn(next)).toContain("b");
 });
 
@@ -129,4 +130,17 @@ test("a player who already folded receives the new chips immediately", () => {
   });
   expect(table.players[1]).toMatchObject({ stack: 195, boughtIn: 200 });
   expect(waitingOn(table)).not.toContain("b");
+});
+
+test("moving a lone seated player and setting blinds above MAX_STAKE are rejected", () => {
+  const solo = tableOf({ a: 100 });
+  expect(() => run(solo, { type: "move", playerId: "a", by: 1 })).toThrow(RuleError);
+  expect(() =>
+    run(tableOf({ a: 100, b: 100 }), {
+      type: "blinds",
+      smallBlind: 1,
+      bigBlind: MAX_STAKE + 1,
+    }),
+  ).toThrow(RuleError);
+  expect(stakesProblem({ smallBlind: 1, bigBlind: 2, buyIn: MAX_STAKE + 1 })).not.toBeNull();
 });

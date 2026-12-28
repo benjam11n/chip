@@ -23,7 +23,6 @@ function useSettled() {
   return settled;
 }
 
-/** Fold, check or call, and bet or raise. */
 export function ActionBar({
   table,
   playerId,

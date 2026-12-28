@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { Button } from "~/components/ui/button.tsx";
-import { handInProgress, isLive } from "~/engine/table.ts";
+import { handInProgress, isLive, seated } from "~/engine/table.ts";
 import type { Player } from "~/engine/types.ts";
 import { useRoom } from "~/hooks/use-room.ts";
 import { formatChips } from "~/lib/format.ts";
@@ -44,12 +44,12 @@ function ConfirmLeaving({
   );
 }
 
-/** What you can do for yourself, or as the host for anyone. */
 function PlayerActions({ player }: { player: Player }) {
   const { table, you, isHost, send } = useRoom();
   const [leaving, setLeaving] = useState(false);
   const { hand, config } = table;
   const playing = handInProgress(table);
+  const canMove = !playing && seated(table).length >= 2;
   const live = playing && !!hand && isLive(hand, player.id);
   if (leaving) {
     return <ConfirmLeaving live={live} onCancel={() => setLeaving(false)} player={player} />;
@@ -72,14 +72,14 @@ function PlayerActions({ player }: { player: Player }) {
         {isHost && (
           <>
             <Button
-              disabled={playing}
+              disabled={!canMove}
               onClick={() => send({ type: "move", playerId: player.id, by: -1 })}
               size="sm"
             >
               Move up
             </Button>
             <Button
-              disabled={playing}
+              disabled={!canMove}
               onClick={() => send({ type: "move", playerId: player.id, by: 1 })}
               size="sm"
             >

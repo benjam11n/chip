@@ -21,7 +21,7 @@ export function AwardPot({ pot, index, title }: { pot: Pot; index: number; title
     <div className="space-y-3" data-tall>
       <div>
         <h2 className="text-lg font-semibold">
-          Who won the {title} of {formatChips(pot.amount)}?
+          Who won the {title} of {amount}?
         </h2>
         <p className="text-sm text-dim">Select more than one player to split it.</p>
       </div>

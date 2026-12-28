@@ -2,16 +2,13 @@ import { describe, expect, test } from "vite-plus/test";
 
 import { apply } from "./apply.ts";
 import { waitingOn } from "./hand.ts";
-import { createTable } from "./table.ts";
+import { act, tableOf } from "./test-support.ts";
 import type { Action, Command, Table } from "./types.ts";
 import { type Move, rememberMove, takeBack } from "./undo.ts";
 
 /** Three players, Ann on the button. */
 function game(...actions: [string, Action][]) {
-  let table = createTable({ name: "Test", smallBlind: 5, bigBlind: 10, buyIn: 1000 }, "ann");
-  for (const id of ["ann", "bo", "cy"]) {
-    ({ table } = apply(table, { type: "seat", playerId: id, name: id }));
-  }
+  let table = tableOf({ ann: 1000, bo: 1000, cy: 1000 });
   let moves: Move[] = [];
   const run = (by: string, command: Command) => {
     const before = table;
@@ -21,7 +18,7 @@ function game(...actions: [string, Action][]) {
   };
   run("ann", { type: "deal" });
   for (const [id, action] of actions) {
-    run(id, { type: "act", playerId: id, street: table.hand?.street ?? "done", action });
+    run(id, act(table, id, action));
   }
   return { table, moves };
 }

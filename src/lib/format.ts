@@ -10,7 +10,6 @@ const list = new Intl.ListFormat("en-US");
 export const formatChips = (n: number) => whole.format(n);
 /** Short enough to fit on a chip. Exact below 10,000. */
 export const formatShort = (n: number) => (n < 10_000 ? whole : compact).format(n);
-/** What someone is up or down. */
 export const formatNet = (n: number) =>
   n === 0 ? "Even" : `${n > 0 ? "+" : "−"}${whole.format(Math.abs(n))}`;
 export const formatList = (items: string[]) => list.format(items);

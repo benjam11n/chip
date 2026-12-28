@@ -2,7 +2,6 @@ import { Button } from "~/components/ui/button.tsx";
 import type { BettingOptions } from "~/engine/hand.ts";
 import { formatChips } from "~/lib/format.ts";
 
-/** The choices open to a player right now. */
 export function ActionButtons({
   options,
   opening,

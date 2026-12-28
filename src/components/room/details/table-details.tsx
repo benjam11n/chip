@@ -12,7 +12,6 @@ const TABS = [
   ["Settings", SettingsTab],
 ] as const;
 
-/** Everything about the table that isn't the current move. */
 export function TableDetails() {
   return (
     <Tabs.Root className="flex h-[68dvh] min-h-0 w-full flex-col lg:h-auto" defaultValue="Players">

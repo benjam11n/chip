@@ -7,7 +7,6 @@ import { formatChips } from "~/lib/format.ts";
 import { HandControls } from "./hand-controls.tsx";
 import { JoinForm } from "./join-form.tsx";
 
-/** Your side of the table: how much you have, and the one thing to do next. */
 export function PlayerPanel() {
   const { table, you } = useRoom();
   const me = table.players.find((p) => p.id === you);

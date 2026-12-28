@@ -1,7 +1,7 @@
 import { buildPots, splitPot } from "./pots.ts";
 import { isChips, rule } from "./rules.ts";
 import { canBeDealt, findPlayer, handInProgress, isLive, livePlayers } from "./table.ts";
-import type { Action, Hand, LogEvent, Street, Table } from "./types.ts";
+import type { Action, Hand, LogEvent, Pot, Street, Table } from "./types.ts";
 
 /** Chips a player must add to stay in. Nobody has to cover more than an opponent can. */
 function amountToCall(table: Table, hand: Hand, id: string): number {
@@ -71,7 +71,6 @@ const NEXT_STREET: Partial<Record<Street, Street>> = {
   preflop: "flop",
   flop: "turn",
   turn: "river",
-  river: "showdown",
 };
 
 /** Moves chips from a stack into the hand, up to all of them. Returns what was paid. */
@@ -84,9 +83,7 @@ function pay(table: Table, hand: Hand, id: string, amount: number): number {
   return paid;
 }
 
-function payPot(table: Table, hand: Hand, potIndex: number, log: LogEvent[]) {
-  const pot = hand.pots[potIndex];
-  if (!pot) return;
+function payPot(table: Table, hand: Hand, pot: Pot, log: LogEvent[]) {
   for (const [id, amount] of Object.entries(splitPot(pot, hand.order))) {
     findPlayer(table, id).stack += amount;
     log.push({ kind: "won", playerId: id, amount });
@@ -106,10 +103,10 @@ function finishBetting(table: Table, hand: Hand, log: LogEvent[]) {
   hand.bets = {};
   hand.startedStreet = livePlayers(hand);
   hand.street = "showdown";
-  hand.pots.forEach((pot, i) => {
+  hand.pots.forEach((pot) => {
     if (pot.eligible.length !== 1) return;
     pot.winners = pot.eligible;
-    payPot(table, hand, i, log);
+    payPot(table, hand, pot, log);
   });
   if (hand.pots.every((pot) => pot.winners.length > 0)) hand.street = "done";
 }
@@ -121,7 +118,7 @@ function closeStreet(table: Table, hand: Hand, log: LogEvent[]) {
 
   const street = NEXT_STREET[hand.street];
   const canBet = livePlayers(hand).filter((id) => findPlayer(table, id).stack > 0).length > 1;
-  if (!street || street === "showdown" || !canBet) return finishBetting(table, hand, log);
+  if (!street || !canBet) return finishBetting(table, hand, log);
 
   hand.street = street;
   hand.bets = {};
@@ -152,7 +149,6 @@ export function deal(table: Table, log: LogEvent[]) {
     number: table.handCount,
     street: "preflop",
     order,
-    button,
     bets: {},
     committed: {},
     folded: [],
@@ -226,11 +222,10 @@ export function award(table: Table, potIndex: number, winners: string[], log: Lo
   );
   pot.winners = unique;
   log.push({ kind: "awarded", potIndex, amount: pot.amount, winners: unique });
-  payPot(table, hand, potIndex, log);
+  payPot(table, hand, pot, log);
   if (hand.pots.every((p) => p.winners.length > 0)) hand.street = "done";
 }
 
-/** Folds for someone who is walking away. */
 export function foldOnLeaving(table: Table, hand: Hand, id: string, log: LogEvent[]) {
   rule(hand.street !== "showdown", "Award the pot before leaving.");
   hand.folded.push(id);
