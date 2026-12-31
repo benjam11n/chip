@@ -15,6 +15,7 @@ export type RoomState = Snapshot & {
 
 /** How long a live server may take to answer before the connection counts as dead. */
 const REPLY_TIMEOUT_MS = 4000;
+const MAX_CONNECT_TIMEOUT_MS = 30_000;
 const HEARTBEAT_MS = 30_000;
 
 type Pending = { id: string; command: Command };
@@ -98,6 +99,11 @@ export class RoomClient {
     clearTimeout(this.#retry);
     const socket = new WebSocket(`${location.origin.replace(/^http/, "ws")}/ws/${this.#code}`);
     this.#socket = socket;
+    // A lost attempt can hang for minutes. Each try waits longer, so a slow network still gets in.
+    this.#expectReply(
+      socket,
+      Math.min(MAX_CONNECT_TIMEOUT_MS, REPLY_TIMEOUT_MS * 2 ** this.#attempts),
+    );
     socket.addEventListener("open", () => {
       // The page may have come from an old cache, so trust the log only once the server has sent it.
       const since = this.#state.you === undefined ? 0 : (this.#state.log[0]?.id ?? 0);
@@ -125,12 +131,12 @@ export class RoomClient {
   }
 
   /** After sleep or a silent Wi-Fi drop, a dead socket still looks open. Only silence tells. */
-  #expectReply(socket: WebSocket) {
+  #expectReply(socket: WebSocket, timeout = REPLY_TIMEOUT_MS) {
     clearTimeout(this.#replyTimer);
     this.#replyTimer = setTimeout(() => {
       socket.close();
       this.#dropped(socket);
-    }, REPLY_TIMEOUT_MS);
+    }, timeout);
   }
 
   #wake = () => {

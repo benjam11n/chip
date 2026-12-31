@@ -229,3 +229,18 @@ test("a page from before phones kept their own history is still sent everything"
     );
   }
 });
+
+test("a connection that never opens is given up on and tried again", async ({ browser }) => {
+  const { code } = await openTable(browser);
+  const ben = await phone(browser);
+  let attempts = 0;
+  await ben.routeWebSocket(/\/ws\//, async (socket) => {
+    // The page's socket doesn't open until this returns.
+    if (++attempts === 1) await new Promise(() => {});
+    socket.connectToServer();
+  });
+  await ben.goto(`/t/${code}`);
+  await expect(ben.getByText("Finding your seat…")).toBeVisible();
+  await expect(ben.getByRole("button", { name: "Take a seat" })).toBeVisible({ timeout: 10_000 });
+  expect(attempts).toBe(2);
+});
