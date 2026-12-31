@@ -1,36 +1,26 @@
 import { apply } from "./apply.ts";
 import { RuleError } from "./rules.ts";
-import type { Command, LogEvent, SeatCommand, Table } from "./types.ts";
+import type { Command, LogEvent, Player, SeatCommand, Table } from "./types.ts";
 
 /** One step that can be undone: the table before it, the command, and who gave it. */
 export type Move = { before: Table; command: Command; by: string; event?: LogEvent };
 
 const MAX_MOVES = 40;
 
-/** Adds chips bought since to a table from before the purchase, so undoing never loses them. */
-function keepPurchase(move: Move, playerId: string, amount: number) {
-  const player = move.before.players.find((p) => p.id === playerId);
-  if (!player) return;
-  player.boughtIn += amount;
-  if (move.command.type === "deal") player.stack += amount;
-  else player.pendingChips = (player.pendingChips ?? 0) + amount;
-}
-
 /**
- * The moves that can still be undone once `command` has turned `before` into `after`. Only play is
- * undone: arrivals, sitting out and purchases survive it, and anything else settles what came before.
+ * The moves that can still be undone once `command` has been applied to `before`. Only play is undone:
+ * arrivals, sitting out and purchases are added to each earlier table so they survive it, and anything
+ * else settles what came before.
  */
 export function rememberMove(
   moves: Move[],
   {
     before,
-    after,
     command,
     by,
     log,
   }: {
     before: Table;
-    after: Table;
     command: Command | SeatCommand;
     by: string;
     log: LogEvent[];
@@ -43,23 +33,15 @@ export function rememberMove(
       return [...moves, { before, command, by, event: log[0] }].slice(-MAX_MOVES);
     case "seat":
     case "sitOut":
+    case "buyIn":
       return moves.map((move) => ({ ...move, before: apply(move.before, command).table }));
-    case "buyIn": {
-      // Chips bought between hands or after folding are already in play.
-      if (log[0]?.kind !== "queued") return [];
-      // Moves from earlier hands go. The deal of this one stays, though it was made before it.
-      const thisHand = structuredClone(moves).filter(
-        (move) =>
-          move.before.handCount === after.handCount ||
-          (move.command.type === "deal" && move.before.handCount === after.handCount - 1),
-      );
-      for (const move of thisHand) keepPurchase(move, command.playerId, command.amount);
-      return thisHand;
-    }
     default:
       return [];
   }
 }
+
+/** Chips bought after folding are playable now, but held until the hand ends if the fold is replayed. */
+const chipsOf = (player: Player) => player.stack + (player.pendingChips ?? 0);
 
 /** Whether everyone except `playerId` is exactly where they were. */
 function othersUntouched(a: Table, b: Table, playerId: string | null): boolean {
@@ -67,7 +49,8 @@ function othersUntouched(a: Table, b: Table, playerId: string | null): boolean {
   return a.players.every((player, i) => {
     if (player.id === playerId) return true;
     const folded = [a, b].map((table) => table.hand?.folded.includes(player.id));
-    return player.stack === b.players[i]?.stack && folded[0] === folded[1];
+    const other = b.players[i];
+    return !!other && chipsOf(player) === chipsOf(other) && folded[0] === folded[1];
   });
 }
 

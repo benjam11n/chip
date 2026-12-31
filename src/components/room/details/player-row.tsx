@@ -6,6 +6,8 @@ import type { Player } from "~/engine/types.ts";
 import { useRoom } from "~/hooks/use-room.ts";
 import { formatChips } from "~/lib/format.ts";
 
+import { Settle } from "../settle.tsx";
+
 /** Asks before someone goes: it folds their hand, and a player without a phone can't come back. */
 function ConfirmLeaving({
   player,
@@ -57,12 +59,14 @@ function PlayerActions({ player }: { player: Player }) {
   return (
     <>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button
-          onClick={() => send({ type: "buyIn", playerId: player.id, amount: config.buyIn })}
-          size="sm"
-        >
-          Buy {formatChips(config.buyIn)} chips
-        </Button>
+        <Settle key={player.boughtIn}>
+          <Button
+            onClick={() => send({ type: "buyIn", playerId: player.id, amount: config.buyIn })}
+            size="sm"
+          >
+            Buy {formatChips(config.buyIn)} chips
+          </Button>
+        </Settle>
         <Button
           onClick={() => send({ type: "sitOut", playerId: player.id, value: !player.sittingOut })}
           size="sm"

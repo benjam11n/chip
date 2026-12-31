@@ -1,6 +1,15 @@
 import { expect, test } from "@playwright/test";
 
-import { editPlayer, join, openTable, panel, potShows, press, shows } from "./support.ts";
+import {
+  doubleTap,
+  editPlayer,
+  join,
+  openTable,
+  panel,
+  potShows,
+  press,
+  shows,
+} from "./support.ts";
 
 test("a short stack can win the main pot while only the deep stacks split the side pot", async ({
   browser,
@@ -69,4 +78,47 @@ test("undo reverses a payout on every phone and a busted player can rebuy after 
   const history = ben.getByRole("dialog");
   await expect(history.getByText("Ben awarded 2,000 to Ana (undone by Ana)")).toBeVisible();
   await expect(history.getByText("Ana awarded 2,000 to Ben", { exact: true })).toBeVisible();
+});
+
+test("a wrong payout can be undone after the loser has rebought", async ({ browser }) => {
+  const { page: ana, code } = await openTable(browser);
+  const ben = await join(browser, code, "Ben");
+  await press(ana, "Deal hand 1");
+  await press(ana, "Raise");
+  await press(ana, /^All in$/);
+  await press(ana, "All in 1,000");
+  await press(ben, "Call 990");
+  await press(ben, "You");
+  await press(ben, "Award 2,000 to you");
+  await press(ana, "Buy 1,000 chips");
+  await shows(ana, 1000);
+  await press(ana, "Undo last");
+  await potShows(ben, 2000);
+  await shows(ana, 0);
+  await press(ana, "You");
+  await press(ana, "Award 2,000 to you");
+  await shows(ana, 3000);
+  await shows(ben, 0);
+});
+
+test("double taps never deal the next hand or buy chips twice", async ({ browser }) => {
+  const { page: ana, code } = await openTable(browser);
+  const ben = await join(browser, code, "Ben");
+  await press(ana, "Deal hand 1");
+  await press(ana, "Raise");
+  await press(ana, /^All in$/);
+  await press(ana, "All in 1,000");
+  await press(ben, "Call 990");
+  await press(ben, "You");
+  await doubleTap(panel(ben).getByRole("button", { name: "Award 2,000 to you" }));
+  await shows(ben, 2000);
+  await doubleTap(panel(ana).getByRole("button", { name: "Buy 1,000 chips" }));
+  await expect(panel(ana).getByRole("button", { name: "Deal hand 2" })).toBeEnabled();
+  await shows(ana, 1000);
+  const row = await editPlayer(ana, "Ana");
+  await doubleTap(row.getByRole("button", { name: "Buy 1,000 chips" }));
+  await expect(row).toContainText("Buy-in 3,000");
+  // A second purchase on purpose still works.
+  await row.getByRole("button", { name: "Buy 1,000 chips" }).click();
+  await expect(row).toContainText("Buy-in 4,000");
 });

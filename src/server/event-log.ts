@@ -1,8 +1,7 @@
 import { isAutomatic } from "~/engine/events.ts";
 import type { LogEvent } from "~/engine/types.ts";
+import { MAX_EVENTS } from "~/shared/log.ts";
 import type { LogEntry } from "~/shared/protocol.ts";
-
-const MAX_EVENTS = 1000;
 
 /** Adds what one command did to the log, newest first, and drops the oldest events past the limit. */
 export function recordEvents(log: LogEntry[], events: LogEvent[], actor: string) {

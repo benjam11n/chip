@@ -1,4 +1,4 @@
-import { type Browser, expect, type Page } from "@playwright/test";
+import { type Browser, expect, type Locator, type Page } from "@playwright/test";
 
 /** Each player gets their own browser context, so their own device token. */
 export async function phone(browser: Browser): Promise<Page> {
@@ -34,6 +34,21 @@ export const panel = (page: Page) => page.getByRole("region", { name: "Your chip
 export const stack = (page: Page) => panel(page).getByTestId("my-stack");
 export const press = (page: Page, name: string | RegExp) =>
   panel(page).getByRole("button", { name }).click();
+
+/** Two taps on the same spot, whatever the first one puts there. */
+export async function doubleTap(button: Locator) {
+  // Waits until the button takes taps, without pressing it.
+  await button.click({ trial: true });
+  const box = await button.boundingBox();
+  if (!box) throw new Error("Expected the button to be on screen");
+  const spot = [box.x + box.width / 2, box.y + box.height / 2] as const;
+  const page = button.page();
+  await page.touchscreen.tap(...spot);
+  await page.waitForTimeout(150);
+  await page.touchscreen.tap(...spot);
+  // Long enough for a wrong second tap to reach the server and show.
+  await page.waitForTimeout(600);
+}
 
 export const shows = (page: Page, chips: number) =>
   expect(stack(page).locator("[data-value]")).toHaveAttribute("data-value", String(chips));
