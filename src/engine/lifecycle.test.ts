@@ -55,22 +55,35 @@ test("a new arrival takes over an abandoned table without inheriting anyone's ch
   expect(table.players.map((p) => p.stack)).toEqual([90, 110, 1000]);
 });
 
-const blocked: (Command | SeatCommand)[] = [
-  deal,
-  { type: "blinds", smallBlind: 10, bigBlind: 20 },
-  { type: "move", playerId: "b", by: -1 },
-  { type: "end", value: true },
-  { type: "leave", playerId: "b" },
+const blocked: [Command | SeatCommand, string][] = [
+  [deal, "Finish this hand first."],
+  [{ type: "blinds", smallBlind: 10, bigBlind: 20 }, "Change blinds between hands."],
+  [{ type: "move", playerId: "b", by: -1 }, "Move seats between hands."],
+  [{ type: "end", value: true }, "Finish this hand first."],
+  [{ type: "leave", playerId: "b" }, "Award the pot before leaving."],
 ];
-for (const command of blocked) {
+for (const [command, reason] of blocked) {
   test(`an unpaid showdown blocks ${command.type} without changing the pot`, () => {
-    const table = run(tableOf({ a: 5, b: 5 }), deal);
+    // Cat and Dee fold with chips left, so only the unpaid pot stands in the way of a deal.
+    let table = run(tableOf({ a: 5, b: 5, c: 100, d: 100 }), deal);
+    for (const id of ["c", "d"]) table = run(table, act(table, id, { type: "fold" }));
+    table = run(table, act(table, "a", { type: "call", to: 5 }));
     expect(table.hand?.street).toBe("showdown");
     const before = structuredClone(table);
-    expect(() => run(table, command)).toThrow(RuleError);
+    expect(() => run(table, command)).toThrow(reason);
     expect(table).toEqual(before);
   });
 }
+
+test("names must be unique whatever their capitals, and can't be blank", () => {
+  const table = tableOf({ ann: 100 });
+  expect(() => run(table, { type: "seat", playerId: "b", name: " ANN " })).toThrow(
+    "Someone at the table already has that name.",
+  );
+  expect(() => run(table, { type: "seat", playerId: "b", name: "  " })).toThrow(
+    "Use a name between 1 and 16 characters.",
+  );
+});
 
 test("ending freezes deals, new seats and purchases until reopening", () => {
   const ended = run(tableOf({ a: 100, b: 100 }), { type: "end", value: true });

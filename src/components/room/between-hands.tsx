@@ -1,13 +1,27 @@
 import { Button } from "~/components/ui/button.tsx";
 import { canBeDealt } from "~/engine/table.ts";
+import type { Player } from "~/engine/types.ts";
 import { useRoom } from "~/hooks/use-room.ts";
 import { formatChips } from "~/lib/format.ts";
 
+import { Settle } from "./settle.tsx";
+
 /** Deal the next hand, or do what is needed to be in it. */
 export function BetweenHands() {
-  const { table, send, you } = useRoom();
+  const { table, you } = useRoom();
   const me = table.players.find((p) => p.id === you);
   if (!me) return null;
+  // Buying chips or coming back puts the deal button where that button was.
+  const step = me.stack === 0 ? "buy" : me.sittingOut ? "return" : "deal";
+  return (
+    <Settle key={step}>
+      <NextStep me={me} />
+    </Settle>
+  );
+}
+
+function NextStep({ me }: { me: Player }) {
+  const { table, send } = useRoom();
   const ready = canBeDealt(table).length >= 2;
   const { buyIn } = table.config;
   if (me.stack === 0) {

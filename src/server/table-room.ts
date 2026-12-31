@@ -162,7 +162,7 @@ export class TableRoom extends DurableObject<Env> {
   #run(room: SavedRoom, command: Command | SeatCommand, actor: string) {
     const before = room.table;
     const { table, log } = apply(before, command);
-    const moves = rememberMove(room.moves, { before, after: table, command, by: actor, log });
+    const moves = rememberMove(room.moves, { before, command, by: actor, log });
     room.table = table;
     room.moves = moves;
     recordEvents(room.log, log, actor);

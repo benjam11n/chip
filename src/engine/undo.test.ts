@@ -13,7 +13,7 @@ function game(...actions: [string, Action][]) {
   const run = (by: string, command: Command) => {
     const before = table;
     const { table: after, log } = apply(before, command);
-    moves = rememberMove(moves, { before, after, command, by, log });
+    moves = rememberMove(moves, { before, command, by, log });
     table = after;
   };
   run("ann", { type: "deal" });
@@ -81,7 +81,7 @@ test("a player cannot undo a previous street while another player is deciding", 
 describe("remembering moves", () => {
   const remember = (now: ReturnType<typeof game>, by: string, command: Command) => {
     const { table: after, log } = apply(now.table, command);
-    const step = { before: now.table, after, command, by, log };
+    const step = { before: now.table, command, by, log };
     return { table: after, moves: rememberMove(now.moves, step) };
   };
 
@@ -92,6 +92,41 @@ describe("remembering moves", () => {
     expect(bo).toMatchObject({ boughtIn: 1500, pendingChips: 500 });
     // The table the purchase was made from is left as it was.
     expect(played.moves[0]?.before.players.map((p) => p.boughtIn)).toEqual([1000, 1000, 1000]);
+  });
+
+  test("undoing the deal puts chips bought during the hand straight into the stack", () => {
+    const bought = remember(game(), "bo", { type: "buyIn", playerId: "bo", amount: 500 });
+    const bo = undo(bought, "ann")?.table.players.find((p) => p.id === "bo");
+    expect(bo).toMatchObject({ stack: 1500, boughtIn: 1500 });
+    expect(bo?.pendingChips).toBeUndefined();
+  });
+
+  test("a wrong payout can be undone after the loser rebuys", () => {
+    const start = game(["ann", raise(1000)], ["bo", call(1000)], ["cy", fold]);
+    const wrong = remember(start, "ann", { type: "award", potIndex: 0, winners: ["ann"] });
+    const bought = remember(wrong, "bo", { type: "buyIn", playerId: "bo", amount: 500 });
+    const last = bought.moves.at(-1);
+    if (!last) throw new Error("Expected the award to be undoable");
+    // The purchase waits for the pot, as if it had been made at showdown.
+    expect(last.before.players[1]).toMatchObject({ stack: 0, pendingChips: 500, boughtIn: 1500 });
+    const right = apply(last.before, { type: "award", potIndex: 0, winners: ["bo"] }).table;
+    expect(right.players.map((p) => p.stack)).toEqual([0, 2510, 990]);
+  });
+
+  test("a move can be taken back after someone who folded rebuys", () => {
+    const folded = game(["ann", call(10)], ["bo", fold]);
+    const bought = remember(folded, "bo", { type: "buyIn", playerId: "bo", amount: 500 });
+    const table = undo(bought, "ann")?.table;
+    expect(table && waitingOn(table)).toEqual(["cy", "ann"]);
+    expect(table?.players[1]).toMatchObject({ stack: 995, pendingChips: 500, boughtIn: 1500 });
+  });
+
+  test("only the latest 40 moves are kept", () => {
+    const { table, moves } = game();
+    const full = { table, moves: Array.from({ length: 40 }, () => moves).flat() };
+    const next = remember(full, "ann", act(table, "ann", fold)).moves;
+    expect(next).toHaveLength(40);
+    expect(next.at(-1)?.command).toMatchObject({ type: "act", action: fold });
   });
 
   test("undoing a move keeps someone sitting out", () => {

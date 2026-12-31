@@ -135,3 +135,20 @@ test("two phones awarding the same pot cannot pay it twice", async ({ browser })
   await shows(ana, 2000);
   await expect(panel(ben).getByRole("button", { name: "Buy 1,000 chips" })).toBeVisible();
 });
+
+test("a hand survives the server going to sleep between moves", async ({ browser }) => {
+  test.setTimeout(60_000);
+  const { page: ana, code } = await openTable(browser);
+  const ben = await join(browser, code, "Ben");
+  await press(ana, "Deal hand 1");
+  await press(ana, "Call 5");
+  await potShows(ben, 20);
+  // Workers drops an idle table from memory after 10 seconds, so the next move has to load it.
+  await ben.waitForTimeout(15_000);
+  await press(ben, "Check");
+  await expect(ana.getByText("Flop", { exact: true })).toBeVisible();
+  await press(ana, "Undo last");
+  await expect(ben.getByText("Before the flop")).toBeVisible();
+  await shows(ben, 990);
+  await potShows(ben, 20);
+});

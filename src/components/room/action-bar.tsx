@@ -1,27 +1,12 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import type { BettingOptions } from "~/engine/hand.ts";
 import type { Action, Table } from "~/engine/types.ts";
 import { useHotkeys } from "~/hooks/use-hotkeys.ts";
+import { useSettled } from "~/hooks/use-settled.ts";
 
 import { ActionButtons } from "./action-buttons.tsx";
 import { BetBuilder } from "./bet-builder.tsx";
-
-/** Long enough to stop a double tap, too short to notice while the next card is dealt. */
-const SETTLE_MS = 500;
-
-/**
- * False for a moment after appearing. New choices land right under the thumb that made the last
- * one, or replace a call with a dearer one as someone raises.
- */
-function useSettled() {
-  const [settled, setSettled] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(true), SETTLE_MS);
-    return () => clearTimeout(timer);
-  }, []);
-  return settled;
-}
 
 export function ActionBar({
   table,

@@ -84,6 +84,35 @@ describe("betting", () => {
     expect(() => play(t, ["b", 69])).toThrow("The minimum is 70.");
   });
 
+  test("a new street forgets the size of the last raise", () => {
+    const t = play(run(tableOf({ a: 1000, b: 1000 }), { type: "deal" }), ["a", 200], ["b", "call"]);
+    expect(t.hand?.street).toBe("flop");
+    expect(bettingOptions(t, "b")?.raise).toEqual({ min: 10, max: 800 });
+  });
+
+  test("a raise of exactly the minimum reopens betting for someone who already acted", () => {
+    const t = play(
+      run(tableOf({ a: 1000, b: 1000, c: 1000 }), { type: "deal" }),
+      ["a", 100],
+      ["b", 190],
+      ["c", "fold"],
+    );
+    expect(bettingOptions(t, "a")?.raise).toEqual({ min: 280, max: 1000 });
+  });
+
+  test("a call that crossed a short all-in can still become a raise", () => {
+    let t = run(tableOf({ a: 1000, b: 15, c: 1000 }), { type: "deal" });
+    t = play(t, ["b", 15]);
+    t = apply(t, act(t, "a", { type: "call", to: 10 })).table;
+    expect(bettingOptions(t, "a")).toMatchObject({ call: 5, raise: { min: 25 } });
+  });
+
+  test("won't check a bet away, or call when there is nothing to call", () => {
+    const t = run(tableOf({ a: 1000, b: 1000, c: 1000 }), { type: "deal" });
+    expect(() => play(t, ["a", "check"])).toThrow("You need to call 10 or fold.");
+    expect(() => play(t, ["c", "call"])).toThrow("There’s nothing to call.");
+  });
+
   test("a short all-in doesn't reopen betting for someone who already acted", () => {
     const t = play(
       run(tableOf({ a: 1000, b: 150, c: 1000 }), { type: "deal" }),
@@ -206,6 +235,12 @@ describe("leaving", () => {
     expect(t.hostId).toBe("b");
     expect(t.hand?.folded).toEqual(["a"]);
     expect(waitingOn(t)).toEqual(["b", "c"]);
+  });
+
+  test("leaves the biggest bet in the pot instead of refunding it", () => {
+    const start = run(tableOf({ a: 1000, b: 1000, c: 1000 }), { type: "deal" });
+    const t = play(run(play(start, ["a", 500]), { type: "leave", playerId: "a" }), ["b", "fold"]);
+    expect(stacks(t)).toEqual({ a: 500, b: 995, c: 1505 });
   });
 
   test("coming back restores the same chips", () => {
