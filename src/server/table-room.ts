@@ -5,6 +5,7 @@ import { RuleError } from "~/engine/rules.ts";
 import { createTable } from "~/engine/table.ts";
 import type { Command, SeatCommand, Table } from "~/engine/types.ts";
 import { type Move, rememberMove, takeBack } from "~/engine/undo.ts";
+import { entriesAfter } from "~/shared/log.ts";
 import {
   type ClientMessage,
   clientMessageSchema,
@@ -29,15 +30,22 @@ type SavedRoom = {
   moves: Move[];
 };
 
-type Attachment = { token: string };
+type Attachment = {
+  token: string;
+  /** Adds to its own copy of the log. Pages from before that need everything every time. */
+  keepsLog?: boolean;
+};
 
 /** One poker table. Messages are handled one at a time, so moves can't race each other. */
 export class TableRoom extends DurableObject<Env> {
   #room: SavedRoom | undefined;
+  /** The newest log entry every connected phone has been sent. */
+  #sent = 0;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.#room = ctx.storage.kv.get<SavedRoom>("room");
+    this.#sent = this.#room?.log[0]?.id ?? 0;
     // Answers keep-alives without waking the object from hibernation.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
@@ -87,8 +95,10 @@ export class TableRoom extends DurableObject<Env> {
     if (!this.#room) return this.#send(ws, { type: "gone" });
 
     if (message.type === "hello") {
-      ws.serializeAttachment({ token: message.token } satisfies Attachment);
-      return this.#broadcast();
+      const { token, since } = message;
+      ws.serializeAttachment({ token, keepsLog: since !== undefined } satisfies Attachment);
+      this.#sendState(ws, this.#room, this.#snapshot(this.#room), since ?? 0);
+      return this.#sendOnline({ except: ws });
     }
     try {
       this.#handle(this.#room, ws, message);
@@ -101,11 +111,11 @@ export class TableRoom extends DurableObject<Env> {
   }
 
   override webSocketClose(ws: WebSocket) {
-    this.#broadcast(undefined, ws);
+    this.#sendOnline({ except: ws, closing: true });
   }
 
   override webSocketError(ws: WebSocket) {
-    this.#broadcast(undefined, ws);
+    this.#sendOnline({ except: ws, closing: true });
   }
 
   override async alarm() {
@@ -173,8 +183,12 @@ export class TableRoom extends DurableObject<Env> {
     await this.ctx.storage.setAlarm(Date.now() + IDLE_LIFETIME_MS);
   }
 
+  #attachmentOf(ws: WebSocket) {
+    return ws.deserializeAttachment() as Attachment | null;
+  }
+
   #tokenOf(ws: WebSocket) {
-    return (ws.deserializeAttachment() as Attachment | null)?.token ?? null;
+    return this.#attachmentOf(ws)?.token ?? null;
   }
 
   #playerOf(room: SavedRoom, token: string | null) {
@@ -199,20 +213,42 @@ export class TableRoom extends DurableObject<Env> {
     };
   }
 
-  #broadcast(ack?: { ws: WebSocket; id: string }, closing?: WebSocket) {
+  /** After a move: the new table, and what the log has gained. */
+  #broadcast(ack: { ws: WebSocket; id: string }) {
     const room = this.#room;
     if (!room) return;
-    const snapshot = this.#snapshot(room, closing);
+    const snapshot = this.#snapshot(room);
     for (const ws of this.ctx.getWebSockets()) {
-      const token = this.#tokenOf(ws);
-      if (ws === closing || !token) continue;
-      this.#send(ws, {
-        type: "state",
-        you: this.#playerOf(room, token),
-        ack: ack?.ws === ws ? ack.id : null,
-        ...snapshot,
-      });
+      if (!this.#tokenOf(ws)) continue;
+      this.#sendState(ws, room, snapshot, this.#sent, ack.ws === ws ? ack.id : null);
     }
+    this.#sent = room.log[0]?.id ?? 0;
+  }
+
+  /** After someone comes or goes: only who is here has changed. */
+  #sendOnline({ except, closing = false }: { except: WebSocket; closing?: boolean }) {
+    const room = this.#room;
+    if (!room) return;
+    const snapshot = this.#snapshot(room, closing ? except : undefined);
+    for (const ws of this.ctx.getWebSockets()) {
+      const attachment = this.#attachmentOf(ws);
+      if (ws === except || !attachment) continue;
+      if (attachment.keepsLog) this.#send(ws, { type: "online", online: snapshot.online });
+      else this.#sendState(ws, room, snapshot, 0);
+    }
+  }
+
+  #sendState(
+    ws: WebSocket,
+    room: SavedRoom,
+    snapshot: Snapshot,
+    since: number,
+    ack: string | null = null,
+  ) {
+    const attachment = this.#attachmentOf(ws);
+    const log = attachment?.keepsLog ? entriesAfter(snapshot.log, since) : snapshot.log;
+    const you = this.#playerOf(room, attachment?.token ?? null);
+    this.#send(ws, { type: "state", you, ack, ...snapshot, log });
   }
 
   #send(ws: WebSocket, message: ServerMessage) {

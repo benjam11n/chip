@@ -152,3 +152,80 @@ test("a hand survives the server going to sleep between moves", async ({ browser
   await shows(ben, 990);
   await potShows(ben, 20);
 });
+
+test("a reconnecting phone is sent only the history it missed, and ends up with all of it", async ({
+  browser,
+}) => {
+  const { page: ana, code } = await openTable(browser);
+  const ben = await phone(browser);
+  await ben.setViewportSize({ width: 1280, height: 720 });
+  let away = false;
+  let drop = async () => {};
+  let firstReply: ServerMessage | undefined;
+  await ben.routeWebSocket(/\/ws\//, (socket) => {
+    if (away) return void socket.close();
+    firstReply = undefined;
+    drop = () => socket.close();
+    socket.connectToServer().onMessage((data) => {
+      if (data !== "pong") firstReply ??= JSON.parse(String(data)) as ServerMessage;
+      socket.send(data);
+    });
+  });
+  await takeSeat(ben, code, "Ben");
+  await press(ana, "Deal hand 1");
+  await potShows(ben, 15);
+
+  away = true;
+  await drop();
+  await expect(ben.getByText("Reconnecting…")).toBeVisible();
+  await press(ana, "Fold");
+  await shows(ana, 995);
+  away = false;
+  await shows(ben, 1005);
+
+  if (firstReply?.type !== "state") throw new Error("Expected the table");
+  // Ana folded, Ben got back what nobody matched, and Ben won the pot.
+  expect(firstReply.log.map((entry) => entry.event.kind)).toEqual(["won", "returned", "folded"]);
+  await ben.getByRole("tab", { name: "History" }).click();
+  await ana.setViewportSize({ width: 1280, height: 720 });
+  await ana.getByRole("tab", { name: "History" }).click();
+  const history = (page: Page) => page.getByRole("tabpanel", { name: "History" });
+  await expect(history(ben)).toContainText("Ana sat down");
+  await expect(history(ben)).toHaveText((await history(ana).textContent()) ?? "");
+});
+
+test("a page from before phones kept their own history is still sent everything", async ({
+  browser,
+}) => {
+  const { page: ana, code } = await openTable(browser);
+  const old = await phone(browser);
+  const received: ServerMessage[] = [];
+  await old.routeWebSocket(/\/ws\//, (socket) => {
+    const server = socket.connectToServer();
+    socket.onMessage((data) => {
+      const message = data === "ping" ? undefined : JSON.parse(String(data));
+      // Such a page doesn't say what it has already seen.
+      if (message) delete message.since;
+      server.send(message ? JSON.stringify(message) : data);
+    });
+    server.onMessage((data) => {
+      if (data !== "pong") received.push(JSON.parse(String(data)));
+      socket.send(data);
+    });
+  });
+  await takeSeat(old, code, "Old");
+  const cat = await join(browser, code, "Cat");
+  await press(ana, "Deal hand 1");
+  await cat.close();
+  await press(ana, "Fold");
+  await shows(old, 995);
+  await expect
+    .poll(() => received.at(-1)?.type === "state" && received.at(-1))
+    .toMatchObject({ log: expect.arrayContaining([expect.objectContaining({ id: 1 })]) });
+  for (const message of received) {
+    if (message.type !== "state") throw new Error(`An old page can't read "${message.type}"`);
+    expect(message.log.map((entry) => entry.id)).toEqual(
+      Array.from(message.log, (_, i) => message.log.length - i),
+    );
+  }
+});

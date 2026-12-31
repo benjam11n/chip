@@ -79,7 +79,7 @@ src/
     events.ts      Which log events nobody chose
     table.ts       Who is seated, dealt in or still playing
     seats.ts       Sitting, leaving, moving, buying chips
-  shared/        What phones and the server must agree on: messages and table codes
+  shared/        What phones and the server must agree on: messages, table codes and history
   server/        Runs on Cloudflare only
     table-room.ts  The Durable Object
     event-log.ts   Writing the history, newest first

@@ -47,7 +47,8 @@ const command = z.discriminatedUnion("type", [
 ]) satisfies z.ZodType<Command>;
 
 export const clientMessageSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("hello"), token }),
+  /** `since` is the newest log entry this phone has. Pages from before it existed leave it out. */
+  z.object({ type: z.literal("hello"), token, since: z.int().min(0).optional() }),
   z.object({ type: z.literal("sit"), id, name }),
   z.object({ type: z.literal("seatGuest"), id, name }),
   z.object({ type: z.literal("undo"), id }),
@@ -80,7 +81,7 @@ export type LogEntry = {
 
 export type Snapshot = {
   table: Table;
-  /** Newest first. */
+  /** Newest first. Over a socket, only the entries this phone does not have yet. */
   log: LogEntry[];
   online: string[];
   /** Who made the latest move the host could undo, if there is one. */
@@ -91,5 +92,6 @@ export type Snapshot = {
 
 export type ServerMessage =
   | ({ type: "state"; you: string | null; ack: string | null } & Snapshot)
+  | { type: "online"; online: string[] }
   | { type: "error"; id: string; message: string }
   | { type: "gone" };

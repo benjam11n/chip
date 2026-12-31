@@ -1,6 +1,7 @@
 import { apply } from "~/engine/apply.ts";
 import { RuleError } from "~/engine/rules.ts";
 import type { Command, Table } from "~/engine/types.ts";
+import { mergeLog } from "~/shared/log.ts";
 import type { ClientMessage, ServerMessage, Snapshot } from "~/shared/protocol.ts";
 
 import { deviceToken, randomId } from "./device.ts";
@@ -98,7 +99,10 @@ export class RoomClient {
     const socket = new WebSocket(`${location.origin.replace(/^http/, "ws")}/ws/${this.#code}`);
     this.#socket = socket;
     socket.addEventListener("open", () => {
-      socket.send(JSON.stringify({ type: "hello", token: deviceToken() } satisfies ClientMessage));
+      // The page may have come from an old cache, so trust the log only once the server has sent it.
+      const since = this.#state.you === undefined ? 0 : (this.#state.log[0]?.id ?? 0);
+      const hello: ClientMessage = { type: "hello", token: deviceToken(), since };
+      socket.send(JSON.stringify(hello));
       this.#expectReply(socket);
     });
     socket.addEventListener("message", ({ data }) => {
@@ -145,10 +149,12 @@ export class RoomClient {
       this.#onError(message.message);
       return this.#update({});
     }
+    if (message.type === "online") return this.#update({ online: message.online });
     this.#attempts = 0;
     this.#server = message.table;
     this.#pending = this.#pending.filter((p) => p.id !== message.ack);
-    const { you, log, online, lastMoveBy, canTakeBack } = message;
+    const { you, online, lastMoveBy, canTakeBack } = message;
+    const log = mergeLog(this.#state.log, message.log);
     this.#update({ you, log, online, lastMoveBy, canTakeBack, connected: true });
   }
 
